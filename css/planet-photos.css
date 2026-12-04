@@ -1,0 +1,43 @@
+/* 聚焦详情中的星球全貌与实拍档案 */
+#focus-media {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+#focus-media.hidden { display: none !important; }
+.focus-media-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.focus-media-heading h3 { margin: 4px 0 0 !important; color: #dceaff !important; font-size: 13px !important; letter-spacing: .04em !important; }
+.focus-media-kicker { color: #83c7ff; font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .16em; }
+.focus-media-count { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.focus-overview-card { position: relative; display: block; width: 100%; min-height: 110px; padding: 0; overflow: hidden; border: 1px solid rgba(126,184,255,.28); border-radius: 10px; cursor: zoom-in; background: radial-gradient(circle at 50% 46%, rgba(64,120,200,.25), rgba(2,8,22,.82)); text-align: left; transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.focus-overview-card:hover { border-color: rgba(126,184,255,.75); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.focus-overview-card img { display: block; width: 100%; height: 126px; object-fit: cover; opacity: .85; transition: transform .3s ease, opacity .3s ease; }
+.focus-overview-card:hover img { transform: scale(1.045); opacity: 1; }
+.focus-overview-overlay { position: absolute; inset: auto 0 0; display: grid; gap: 2px; padding: 20px 10px 9px; background: linear-gradient(0deg, rgba(2,7,18,.94), rgba(2,7,18,.08)); }
+.focus-overview-overlay strong { color: #f3f8ff; font-size: 11px; }
+.focus-overview-overlay small { overflow: hidden; color: #9db5d5; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.focus-overview-overlay em { color: #83c7ff; font-size: 8px; font-style: normal; }
+.focus-photo-gallery { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 9px; }
+.focus-photo-card { display: grid; grid-template-columns: 72px minmax(0,1fr); gap: 8px; width: 100%; padding: 6px; border: 1px solid rgba(255,255,255,.08); border-radius: 9px; color: inherit; cursor: zoom-in; background: rgba(255,255,255,.035); text-align: left; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
+.focus-photo-card:hover { border-color: rgba(126,184,255,.52); background: rgba(92,156,226,.12); transform: translateX(2px); }
+.focus-photo-thumb { display: block; width: 72px; height: 54px; overflow: hidden; border-radius: 6px; background: #050913; }
+.focus-photo-thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.focus-photo-copy { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.focus-photo-copy strong, .focus-photo-copy small, .focus-photo-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-photo-copy strong { color: #dceaff; font-size: 10px; }
+.focus-photo-copy small { color: var(--muted); font-size: 9px; line-height: 1.35; }
+.focus-photo-copy em { color: #7794bb; font-size: 8px; font-style: normal; }
+.focus-photo-empty { padding: 12px 10px; border: 1px dashed rgba(126,184,255,.22); border-radius: 9px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.focus-photo-lightbox { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 30px; background: rgba(1,4,12,.88); backdrop-filter: blur(12px); }
+.focus-photo-lightbox-close { position: absolute; top: 18px; right: 22px; width: 38px; height: 38px; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; color: white; cursor: pointer; background: rgba(255,255,255,.08); font-size: 24px; line-height: 1; }
+.focus-photo-lightbox-panel { max-width: min(94vw, 1180px); max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.focus-photo-lightbox-panel img { max-width: 94vw; max-height: 78vh; object-fit: contain; border-radius: 8px; box-shadow: 0 22px 80px rgba(0,0,0,.56); }
+.focus-photo-lightbox-caption { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px 12px; color: #bfd2ed; font-size: 10px; text-align: center; }
+.focus-photo-lightbox-caption strong { color: #f4f8ff; }
+.focus-photo-lightbox-caption span { color: #9db5d5; }
+.focus-photo-lightbox-caption em { color: #7897bd; font-style: normal; }
+.focus-photo-lightbox-caption a { color: #83c7ff; }
+body.focus-mode #hud-right { width: 300px; }
+@media (max-width: 760px) {
+  body.focus-mode #hud-right { width: min(300px, calc(100vw - 32px)); right: 16px; }
+}

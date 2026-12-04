@@ -9,6 +9,7 @@
 
 - **太阳系**：八大行星 + 月球 + 柯伊伯带矮行星，J2000 椭圆轨道实时位置
 - **地表地标**：地球 / 月球 / 火星 / 木星等球面标注，可飞行抵达
+- **星球影像档案**：聚焦天体后可查看全貌照片、已收录的探测器/任务实拍图，并点击查看原图与来源
 - **银河系**：27 个已证认邻近恒星系，含系外行星与简化历元轨道
 - **全宇宙**：银河系可深入探索，河外星系与星系团为远景参考
 - **视图记忆**：刷新后恢复上次视角（`localStorage`）
@@ -58,6 +59,12 @@ py -3 -m http.server 8765 --bind 127.0.0.1
 
 > 本项目使用 ES Module，**不能直接双击 `index.html`**（浏览器会拦截本地模块加载）。
 
+影像档案完整性检查：
+
+```bash
+node scripts/verify-planet-photos.mjs
+```
+
 ### 方式二：GitHub Pages
 
 推送至 `main` 分支后，在仓库 Settings → Pages 启用即可访问。
@@ -93,7 +100,10 @@ Star宇宙/
 │   ├── starSystems.js  # 恒星系与系外行星
 │   └── …
 ├── css/style.css
+├── css/planet-photos.css  # 聚焦详情中的影像档案样式
+├── image/planet-photos/    # 本地化全貌与实拍照片
 ├── image/              # README 截图
+├── scripts/verify-planet-photos.mjs  # 校验天体影像档案覆盖与本地文件
 ├── textures/planets/   # 本地行星纹理（可选）
 ├── 启动.bat
 └── 下载行星纹理.bat

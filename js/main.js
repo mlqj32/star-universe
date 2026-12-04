@@ -98,6 +98,7 @@ import {
   formatSimTime,
 } from './astroTime.js';
 import { readViewState, writeViewState } from './viewState.js';
+import { getPlanetPhotoArchive } from './planetPhotos.js';
 
 /* ─── State ─── */
 const state = {
@@ -2001,6 +2002,7 @@ function showCosmicPanel(item) {
   document.getElementById('focus-detail').innerHTML = `
     <div class="detail-row"><span>操作提示</span><strong>双击其他天体可切换聚焦 · 仅银河系可探索真实恒星系</strong></div>
   `;
+  clearFocusMedia();
   setLandmarkSectionVisible(false);
 }
 
@@ -2508,6 +2510,97 @@ function setLandmarkSectionVisible(show) {
   setFocusPanelTab('info');
 }
 
+let focusPhotoLightbox = null;
+
+function escapePhotoHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+function closeFocusPhotoLightbox() {
+  if (!focusPhotoLightbox) return;
+  focusPhotoLightbox.remove();
+  focusPhotoLightbox = null;
+}
+
+function openFocusPhotoLightbox(photo, fallbackTitle = '星球照片') {
+  closeFocusPhotoLightbox();
+  const image = photo?.image;
+  if (!image) return;
+  const title = photo.title || fallbackTitle;
+  const caption = photo.caption || '';
+  const source = photo.source || '';
+  const sourceUrl = photo.sourceUrl || '';
+  const layer = document.createElement('div');
+  layer.className = 'focus-photo-lightbox';
+  layer.innerHTML = `
+    <button type="button" class="focus-photo-lightbox-close" aria-label="关闭照片预览">×</button>
+    <div class="focus-photo-lightbox-panel">
+      <img src="${escapePhotoHtml(image)}" alt="${escapePhotoHtml(title)}">
+      <div class="focus-photo-lightbox-caption"><strong>${escapePhotoHtml(title)}</strong><span>${escapePhotoHtml(caption)}</span><em>${escapePhotoHtml(source)}</em>${sourceUrl ? `<a href="${escapePhotoHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">查看来源</a>` : ''}</div>
+    </div>`;
+  document.body.appendChild(layer);
+  focusPhotoLightbox = layer;
+  const close = () => closeFocusPhotoLightbox();
+  layer.querySelector('.focus-photo-lightbox-close')?.addEventListener('click', close);
+  layer.addEventListener('click', (event) => { if (event.target === layer) close(); });
+  layer.querySelector('a')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+  });
+}
+
+function clearFocusMedia(message = '') {
+  const media = document.getElementById('focus-media');
+  if (!media) return;
+  media.classList.toggle('hidden', !message);
+  const count = document.getElementById('focus-media-count');
+  if (count) count.textContent = message ? '0 张实拍' : '';
+  const overviewCard = document.getElementById('focus-overview-card');
+  if (overviewCard) overviewCard.classList.toggle('hidden', !!message);
+  const gallery = document.getElementById('focus-photo-gallery');
+  if (gallery) gallery.innerHTML = message ? `<div class="focus-photo-empty">${escapePhotoHtml(message)}</div>` : '';
+}
+
+function showFocusMedia(planetId, fallbackName = '当前天体') {
+  const media = document.getElementById('focus-media');
+  const overviewCard = document.getElementById('focus-overview-card');
+  const overviewImage = document.getElementById('focus-overview-image');
+  const overviewSource = document.getElementById('focus-overview-source');
+  const overviewLabel = document.getElementById('focus-overview-label');
+  const gallery = document.getElementById('focus-photo-gallery');
+  const count = document.getElementById('focus-media-count');
+  if (!media || !overviewCard || !overviewImage || !gallery) return;
+  const archive = getPlanetPhotoArchive(planetId);
+  if (!archive) {
+    clearFocusMedia('暂无公开实拍资料：该天体目前只有观测数据或程序化表面模型。');
+    return;
+  }
+  media.classList.remove('hidden');
+  const hasOverview = Boolean(archive.overview);
+  overviewCard.classList.toggle('hidden', !hasOverview);
+  const overviewPhoto = { image: archive.overview, title: `${fallbackName}全貌`, caption: '本地档案全貌影像', kind: '全貌', source: archive.source, sourceUrl: archive.sourceUrl };
+  if (hasOverview) {
+    overviewImage.src = archive.overview;
+    overviewImage.alt = overviewPhoto.title;
+  } else {
+    overviewImage.removeAttribute('src');
+    overviewImage.alt = '';
+  }
+  if (overviewSource) overviewSource.textContent = archive.source || '';
+  if (overviewLabel) overviewLabel.textContent = archive.overviewKind || '全貌照片';
+  overviewCard.onclick = hasOverview ? () => openFocusPhotoLightbox(overviewPhoto, fallbackName) : null;
+  const photos = Array.isArray(archive.photos) ? archive.photos : [];
+  if (count) count.textContent = `${photos.length} 张实拍`;
+  gallery.innerHTML = photos.length ? photos.map((photo, index) => `
+    <button type="button" class="focus-photo-card" data-photo-index="${index}">
+      <span class="focus-photo-thumb"><img src="${escapePhotoHtml(photo.image)}" alt="${escapePhotoHtml(photo.title || fallbackName)}" loading="lazy"></span>
+      <span class="focus-photo-copy"><strong>${escapePhotoHtml(photo.title || '')}</strong><small>${escapePhotoHtml(photo.caption || '')}</small><em>${escapePhotoHtml(photo.source || '')}</em></span>
+    </button>`).join('') : `<div class="focus-photo-empty">${archive.overviewKind === '表面模型' ? '该天体目前只有表面模型，暂无公开实拍资料。' : '暂无公开实拍资料：当前档案没有可核验的直接成像。'}</div>`;
+  gallery.querySelectorAll('[data-photo-index]').forEach((button) => button.addEventListener('click', () => {
+    const photo = photos[Number(button.dataset.photoIndex)];
+    if (photo) openFocusPhotoLightbox(photo, fallbackName);
+  }));
+}
+
 function renderFocusDetail(profile) {
   const detail = document.getElementById('focus-detail');
   if (!profile || !detail) {
@@ -2549,6 +2642,7 @@ function showExoFocusPanel(sys, planet, entry) {
     <div>公转周期：<span>${planet.period.toFixed(2)} 天</span></div>
   `;
   renderFocusDetail(getExoProfile(sys.id, planet.id, planet, sys));
+  clearFocusMedia('暂无公开实拍资料：系外行星目前主要依靠凌星、径向速度等观测数据确认。');
   setLandmarkSectionVisible(false);
 }
 
@@ -2566,6 +2660,7 @@ function showFocusPanel(entry) {
     <div>公转周期：<span>${d.periodDays ? d.periodDays + ' 天' : '—'}</span></div>
   `;
   renderFocusDetail(d.profile);
+  showFocusMedia(d.id, d.name);
   ensureLandmarkLabels(entry);
   setLandmarkSectionVisible(!!entry.landmarks);
   if (!entry.landmarks) return;

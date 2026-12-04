@@ -6,6 +6,7 @@
   <title>Star宇宙 — 太阳系漫游</title>
   <link rel="icon" type="image/png" href="图标.png" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/planet-photos.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -75,6 +76,20 @@
     </div>
     <div id="focus-panel-info" class="focus-panel-pane active" role="tabpanel">
       <div id="focus-detail"></div>
+      <section id="focus-media" class="focus-media hidden" aria-label="星球照片档案">
+        <div class="focus-media-heading">
+          <div>
+            <span class="focus-media-kicker">VISUAL ARCHIVE</span>
+            <h3>全貌与实拍</h3>
+          </div>
+          <span id="focus-media-count" class="focus-media-count"></span>
+        </div>
+        <button type="button" id="focus-overview-card" class="focus-overview-card">
+          <img id="focus-overview-image" alt="星球全貌" loading="lazy">
+          <span class="focus-overview-overlay"><strong id="focus-overview-label">全貌照片</strong><small id="focus-overview-source"></small><em>点击查看原图</em></span>
+        </button>
+        <div id="focus-photo-gallery" class="focus-photo-gallery"></div>
+      </section>
     </div>
     <div id="focus-panel-landmark" class="focus-panel-pane" role="tabpanel" hidden>
       <div class="landmark-mode-toggle" role="group" aria-label="地标显示模式">
@@ -103,6 +118,6 @@
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=105"></script>
+  <script type="module" src="js/main.js?v=107"></script>
 </body>
 </html>
