@@ -660,12 +660,14 @@ function enhanceNormalTexture(tex) {
   return tex;
 }
 
-function loadTextureOnce(url, timeoutMs = 3000, track = false) {
+function loadTextureOnce(url, timeoutMs = 15000, track = false) {
   return new Promise((resolve) => {
     if (!url) {
       resolve(null);
       return;
     }
+    // Same-site assets must tolerate a cold GitHub Pages connection.
+    if (!/^https?:/i.test(url)) timeoutMs = Math.max(timeoutMs, 30000);
     const done = track ? trackLoad() : () => {};
     let settled = false;
     const timer = setTimeout(() => {
@@ -679,7 +681,7 @@ function loadTextureOnce(url, timeoutMs = 3000, track = false) {
     textureLoader.load(
       url,
       (tex) => {
-        if (settled) return;
+        if (settled) { tex.dispose(); return; }
         settled = true;
         clearTimeout(timer);
         done();
@@ -697,9 +699,16 @@ function loadTextureOnce(url, timeoutMs = 3000, track = false) {
   });
 }
 
-/** 并行竞速多源纹理，先返回成功者 */
-function loadTextureChain(urls, { srgb = true, timeoutMs = 3000 } = {}) {
+/** Prefer bundled textures; contact external mirrors only if those fail. */
+async function loadTextureChain(urls, { srgb = true, timeoutMs = 15000 } = {}) {
   if (!urls?.length) return Promise.resolve(null);
+  const local = urls.filter((url) => !/^https?:/i.test(url));
+  for (const url of local) {
+    const raw = await loadTextureOnce(url, timeoutMs, false);
+    if (raw) return srgb ? enhanceTexture(raw) : enhanceNormalTexture(raw);
+  }
+  urls = urls.filter((url) => /^https?:/i.test(url));
+  if (!urls.length) return null;
   return new Promise((resolve) => {
     let settled = false;
     let remaining = urls.length;
@@ -713,7 +722,10 @@ function loadTextureChain(urls, { srgb = true, timeoutMs = 3000 } = {}) {
     urls.forEach((url) => {
       loadTextureOnce(url, timeoutMs, false).then((raw) => {
         if (!settled && raw) finish(raw);
-        else if (--remaining === 0 && !settled) finish(null);
+        else {
+          if (raw) raw.dispose();
+          if (--remaining === 0 && !settled) finish(null);
+        }
       });
     });
   });
@@ -761,16 +773,16 @@ function scheduleNormalMapForPlanet(planetId, map, cfg) {
 }
 
 /** 加载真实行星纹理（后台升级，不阻塞首屏） */
-async function loadPlanetTextures(planetId) {
+async function loadPlanetTextures(planetId, onDiffuse) {
   const cfg = getPlanetTextureConfig(planetId);
   if (!cfg) return getInstantTextures(planetId);
 
-  const map = await loadTextureChain(cfg.map, {
-    timeoutMs: ['uranus', 'neptune', 'saturn', 'jupiter'].includes(planetId) ? 6000 : 3500,
-  });
+  const map = await loadTextureChain(cfg.map);
+  // Display the real surface immediately; optional normal maps must not hold it back.
+  if (map) onDiffuse?.({ map, roughness: cfg.roughness ?? 0.82 });
   let bump = null;
   if (cfg.normal?.length) {
-    bump = await loadTextureChain(cfg.normal, { srgb: false, timeoutMs: 3500 });
+    bump = await loadTextureChain(cfg.normal, { srgb: false });
   }
 
   if (!map) {
@@ -872,7 +884,9 @@ async function upgradePlanetTextures(entry) {
   if (entry._textureUpgrading) return;
   entry._textureUpgrading = true;
   try {
-    const textures = await loadPlanetTextures(data.id);
+    const textures = await loadPlanetTextures(data.id, (diffuse) => {
+      if (entry.mesh === mesh) applyTexturesToPlanet(entry, diffuse);
+    });
     if (entry.mesh === mesh && textures.map) applyTexturesToPlanet(entry, textures);
 
     if (data.id === 'saturn') {
@@ -899,6 +913,13 @@ async function upgradePlanetTextures(entry) {
     console.warn(`纹理升级失败 ${data.id}:`, err);
   } finally {
     entry._textureUpgrading = false;
+    // Recover transient cold-load failures without requiring a page refresh.
+    if (!entry._hdTextureApplied && (entry._textureRetries || 0) < 2) {
+      entry._textureRetries = (entry._textureRetries || 0) + 1;
+      setTimeout(() => {
+        if (entry.mesh === mesh && !entry._hdTextureApplied) prioritizeTextureUpgrade(entry);
+      }, 2000 * entry._textureRetries);
+    }
   }
 }
 
@@ -924,6 +945,7 @@ function drainTextureUpgradeQueue() {
     textureUpgradeQueue.length
   ) {
     const entry = textureUpgradeQueue.shift();
+    entry._textureQueued = false;
     textureUpgradeActive++;
     upgradePlanetTextures(entry).finally(() => {
       textureUpgradeActive--;
@@ -2560,6 +2582,27 @@ function clearFocusMedia(message = '') {
   if (gallery) gallery.innerHTML = message ? `<div class="focus-photo-empty">${escapePhotoHtml(message)}</div>` : '';
 }
 
+function photoPreviewUrl(source) {
+  return source.replace(/^image\/planet-photos\//, 'image/previews/photos/')
+    .replace(/^textures\/planets\//, 'image/previews/textures/')
+    .replace(/\.(jpg|jpeg|png|gif)$/i, '.webp');
+}
+
+function loadPhotoPreview(image, original) {
+  const holder = image.parentElement;
+  holder.dataset.imageState = 'loading';
+  image.onload = () => { holder.dataset.imageState = 'ready'; };
+  image.onerror = () => {
+    if (image.dataset.originalFallback !== 'true') {
+      image.dataset.originalFallback = 'true';
+      image.src = original;
+    } else holder.dataset.imageState = 'error';
+  };
+  image.dataset.originalFallback = 'false';
+  image.decoding = 'async';
+  image.src = photoPreviewUrl(original);
+}
+
 function showFocusMedia(planetId, fallbackName = '当前天体') {
   const media = document.getElementById('focus-media');
   const overviewCard = document.getElementById('focus-overview-card');
@@ -2579,7 +2622,7 @@ function showFocusMedia(planetId, fallbackName = '当前天体') {
   overviewCard.classList.toggle('hidden', !hasOverview);
   const overviewPhoto = { image: archive.overview, title: `${fallbackName}全貌`, caption: '本地档案全貌影像', kind: '全貌', source: archive.source, sourceUrl: archive.sourceUrl };
   if (hasOverview) {
-    overviewImage.src = archive.overview;
+    loadPhotoPreview(overviewImage, archive.overview);
     overviewImage.alt = overviewPhoto.title;
   } else {
     overviewImage.removeAttribute('src');
@@ -2592,13 +2635,14 @@ function showFocusMedia(planetId, fallbackName = '当前天体') {
   if (count) count.textContent = `${photos.length} 张实拍`;
   gallery.innerHTML = photos.length ? photos.map((photo, index) => `
     <button type="button" class="focus-photo-card" data-photo-index="${index}">
-      <span class="focus-photo-thumb"><img src="${escapePhotoHtml(photo.image)}" alt="${escapePhotoHtml(photo.title || fallbackName)}" loading="lazy"></span>
+      <span class="focus-photo-thumb"><img alt="${escapePhotoHtml(photo.title || fallbackName)}"></span>
       <span class="focus-photo-copy"><strong>${escapePhotoHtml(photo.title || '')}</strong><small>${escapePhotoHtml(photo.caption || '')}</small><em>${escapePhotoHtml(photo.source || '')}</em></span>
     </button>`).join('') : `<div class="focus-photo-empty">${archive.overviewKind === '表面模型' ? '该天体目前只有表面模型，暂无公开实拍资料。' : '暂无公开实拍资料：当前档案没有可核验的直接成像。'}</div>`;
-  gallery.querySelectorAll('[data-photo-index]').forEach((button) => button.addEventListener('click', () => {
+  gallery.querySelectorAll('[data-photo-index]').forEach((button) => {
     const photo = photos[Number(button.dataset.photoIndex)];
-    if (photo) openFocusPhotoLightbox(photo, fallbackName);
-  }));
+    loadPhotoPreview(button.querySelector('img'), photo.image);
+    button.addEventListener('click', () => openFocusPhotoLightbox(photo, fallbackName));
+  });
 }
 
 function renderFocusDetail(profile) {
